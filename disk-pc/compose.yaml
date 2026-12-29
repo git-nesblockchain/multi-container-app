@@ -1,0 +1,47 @@
+name: disk-pc
+x-tool: &tool
+  image: nes/disk-pc-tools:0.1.0
+  pull_policy: never
+  read_only: true
+  network_mode: none
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  cpus: 0.25
+  pids_limit: 32
+  volumes:
+    - type: bind
+      source: ${DISK_REPORT_DIR:?Set DISK_REPORT_DIR to the existing health-report directory}
+      target: /input
+      read_only: true
+      bind:
+        create_host_path: false
+  logging:
+    driver: json-file
+    options:
+      max-size: "1m"
+      max-file: "2"
+services:
+  disk-policy:
+    <<: *tool
+    build:
+      context: .
+    command: ["policy"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-B", "/app/tool.py", "probe"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+  docker-health:
+    <<: *tool
+    command: ["health"]
+    restart: unless-stopped
+  disk-report:
+    <<: *tool
+    command: ["report"]
+    restart: unless-stopped
+  docker-tool:
+    <<: *tool
+    profiles: [tools]
+    command: ["report", "--once"]
